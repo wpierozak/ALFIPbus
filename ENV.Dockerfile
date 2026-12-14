@@ -11,4 +11,4 @@ RUN cp dim_v20r37/linux/dns /usr/local/bin/
 RUN cp dim_v20r37/dim/* /usr/local/include/dim
 RUN chmod +x /usr/local/bin/dns
 RUN rm -rf dim_v20r37 dim_v20r37.zip
-RUN microdnf clean packages
+RUN microdnf clean all
