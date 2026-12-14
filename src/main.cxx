@@ -1,15 +1,12 @@
-#define BOOST_LOG_DYN_LINK 1
-
 #include "AlfConfig.h"
 #include "AlfIPbus.h"
+#include "AlfInfo.h"
 #include "logging.h"
 
-#include <boost/log/trivial.hpp>
-
+#include <csignal>
 #include <iostream>
 #include <string>
 #include <vector>
-#include "AlfInfo.h"
 
 int main(int argc, const char** argv)
 {
@@ -19,10 +16,14 @@ int main(int argc, const char** argv)
 
   logging::init(cfg.logFilename, cfg.verbose);
 
-  AlfIPbus alf(cfg);
-  AlfInfo info("ALF_INFO");
+  {
+    AlfIPbus alf(cfg);
+    AlfInfo info("ALF_INFO");
 
-  alf.initLinks();
-  alf.startServer();
+    alf.initLinks();
+    alf.startServer();
+  }
+
+  logging::sync();
   return 0;
 }

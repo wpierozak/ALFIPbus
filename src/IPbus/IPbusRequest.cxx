@@ -23,7 +23,7 @@ namespace ipbus
     {
         if(m_size + nWords + 1 > maxPacket)
         {
-            BOOST_LOG_TRIVIAL(error) << "Request packet size exceeded";
+            ALF_LOG_ERROR("Request packet size exceeded");
             return;
         }
 
@@ -60,12 +60,12 @@ namespace ipbus
             break;
 
         default:
-            BOOST_LOG_TRIVIAL(warning) << "Unknown transaction type " << type << ": no transaction was added";
+            ALF_LOG_WARN("Unknown transaction type %d: no transaction was added", static_cast<int>(type));
             break;
         }
 
         if(m_expectedResponseSize > maxPacket){
-            BOOST_LOG_TRIVIAL(error) << "Response packet size exceeded";
+            ALF_LOG_ERROR("Response packet size exceeded");
             throw std::runtime_error("Exceeded response packet size!");
         }
 

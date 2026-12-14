@@ -2,7 +2,6 @@
 #include <string>
 #include <cstring>
 #include <stdexcept>
-#include <boost/throw_exception.hpp>
 
 #include "IpbusSWT/utils.h"
 #include "IpbusSWT/Swt.h"
@@ -24,7 +23,7 @@ Swt::TransactionType Swt::type() const
     case 9:
       return TransactionType(mode);
     default:
-      BOOST_THROW_EXCEPTION(std::runtime_error("Unknown transaction type " + std::to_string(mode)));
+      throw std::runtime_error("Unknown transaction type " + std::to_string(mode));
   }
 }
 

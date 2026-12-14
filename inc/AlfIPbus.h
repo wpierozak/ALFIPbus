@@ -25,7 +25,7 @@ class AlfIPbus
   AlfConfig m_cfg;
   std::list<fit_swt::SwtLink> m_swtLinks;
 
-  boost::asio::io_context m_ioContext;
+  asio::io_context m_ioContext;
 };
 
 #endif

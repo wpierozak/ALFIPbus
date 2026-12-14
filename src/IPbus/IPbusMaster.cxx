@@ -1,19 +1,19 @@
-#include <boost/bind.hpp>
-#include <boost/format.hpp>
-#include <iostream>
 #include "IPbus/IPbusMaster.h"
-#include <boost/log/trivial.hpp>
-#include <sys/socket.h>
+#include "logging.h"
+
+#include <cstdio>
+#include <iostream>
 #include <sstream>
+#include <sys/socket.h>
 namespace ipbus
 {
 
-IPbusMaster::IPbusMaster(boost::asio::io_context& ioContext, std::string address, uint16_t lport, uint16_t rport) : m_ioContext(ioContext),
+IPbusMaster::IPbusMaster(asio::io_context& ioContext, std::string address, uint16_t lport, uint16_t rport) : m_ioContext(ioContext),
                                                                                                                     m_localPort(lport),
                                                                                                                     m_remotePort(rport),
                                                                                                                     m_ipAddress(address),
-                                                                                                                    m_localEndpoint(boost::asio::ip::udp::v4(), m_localPort),
-                                                                                                                    m_remoteEndpoint(boost::asio::ip::udp::endpoint(boost::asio::ip::make_address(m_ipAddress), m_remotePort)),
+                                                                                                                    m_localEndpoint(asio::ip::udp::v4(), m_localPort),
+                                                                                                                    m_remoteEndpoint(asio::ip::udp::endpoint(asio::ip::make_address(m_ipAddress), m_remotePort)),
                                                                                                                     m_socket(ioContext),
                                                                                                                     m_timer(ioContext)
 
@@ -26,14 +26,14 @@ IPbusMaster::IPbusMaster(boost::asio::io_context& ioContext, std::string address
 
 bool IPbusMaster::openSocket()
 {
-  BOOST_LOG_TRIVIAL(debug) << "Attempting to open socket...";
-  m_socket.open(boost::asio::ip::udp::v4());
+  ALF_LOG_DEBUG("Attempting to open socket...");
+  m_socket.open(asio::ip::udp::v4());
 
   if (m_socket.is_open()) {
-    BOOST_LOG_TRIVIAL(info) << "Socket at " << m_ipAddress << ":" << m_remotePort << " successfully opened";
+    ALF_LOG_INFO("Socket at %s:%u successfully opened", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
     return true;
   } else {
-    BOOST_LOG_TRIVIAL(error) << "Failed to open socket at " << m_ipAddress << ":" << m_localPort;
+    ALF_LOG_ERROR("Failed to open socket at %s:%u", m_ipAddress.c_str(), static_cast<unsigned>(m_localPort));
     return false;
   }
 }
@@ -49,51 +49,55 @@ bool IPbusMaster::reopen()
 size_t IPbusMaster::receive(char* destBuffer, size_t maxSize)
 {
   try {
-    BOOST_LOG_TRIVIAL(debug) << "Synchronous receiving...";
-  
+    ALF_LOG_DEBUG("Synchronous receiving...");
+
     m_receivedSize = 0;
-    m_error = boost::asio::error::would_block;
+    m_error = asio::error::would_block;
     m_receiveStatus = ReceiveStatus::Wait;
 
-    m_socket.async_receive_from(boost::asio::buffer(destBuffer, maxSize), m_remoteEndpoint, boost::bind(&IPbusMaster::handleReceive, this, std::placeholders::_1, std::placeholders::_2));
+    m_socket.async_receive_from(
+      asio::buffer(destBuffer, maxSize), m_remoteEndpoint,
+      [this](const asio::error_code& ec, std::size_t length) { handleReceive(ec, length); });
 
     m_timer.expires_after(m_timeout);
-    m_timer.async_wait(boost::bind(&IPbusMaster::handleDeadline, this));
+    m_timer.async_wait([this](const asio::error_code&) { handleDeadline(); });
 
     int counter = 0;
-    
+
     do {
       m_ioContext.run_one();
       counter++;
     } while (m_receiveStatus == ReceiveStatus::Wait);
-    
-    m_socket.cancel();
-    while(m_ioContext.run_one() != 0) {counter++;}
 
-    BOOST_LOG_TRIVIAL(debug) << "IO context called " << counter << " times";
+    m_socket.cancel();
+    while (m_ioContext.run_one() != 0) {
+      counter++;
+    }
+
+    ALF_LOG_DEBUG("IO context called %d times", counter);
     m_ioContext.restart();
-    
+
     return m_receivedSize;
 
-  } catch (const boost::system::system_error& e) {
-    BOOST_LOG_TRIVIAL(error) << "Receive error: " << e.what();
+  } catch (const asio::system_error& e) {
+    ALF_LOG_ERROR("Receive error: %s", e.what());
     return 0;
   } catch (const std::exception& e) {
-    BOOST_LOG_TRIVIAL(error) << "Error during receive operation: " << e.what();
+    ALF_LOG_ERROR("Error during receive operation: %s", e.what());
     return 0;
   } catch (...) {
-    BOOST_LOG_TRIVIAL(error) << "An unknown error occurred during receive operation.";
+    ALF_LOG_ERROR("An unknown error occurred during receive operation.");
     return 0;
   }
   return 0;
 }
 
-void IPbusMaster::handleReceive(const boost::system::error_code& ec, std::size_t length)
+void IPbusMaster::handleReceive(const asio::error_code& ec, std::size_t length)
 {
   pthread_mutex_lock(&m_receiveStatusMutex);
-  if (m_receiveStatus == ReceiveStatus::Wait) 
+  if (m_receiveStatus == ReceiveStatus::Wait)
   {
-    BOOST_LOG_TRIVIAL(debug) << "Message received: " << length << " bytes";
+    ALF_LOG_DEBUG("Message received: %zu bytes", length);
 
     m_error = ec;
     m_receivedSize = length;
@@ -109,7 +113,7 @@ void IPbusMaster::handleDeadline()
   pthread_mutex_lock(&m_receiveStatusMutex);
 
   if (m_receiveStatus == ReceiveStatus::Wait) {
-    BOOST_LOG_TRIVIAL(error) << "Request has timed out";
+    ALF_LOG_ERROR("Request has timed out");
 
     m_receiveStatus = ReceiveStatus::Expired;
     m_isAvailable = false;
@@ -117,8 +121,8 @@ void IPbusMaster::handleDeadline()
   }
 
   m_timer.expires_at(std::chrono::steady_clock::time_point::max());
-  //m_timer.async_wait(boost::bind(&IPbusMaster::handleDeadline, this));
-  
+  //m_timer.async_wait([this](const asio::error_code&) { handleDeadline(); });
+
   pthread_mutex_unlock(&m_receiveStatusMutex);
 }
 
@@ -126,32 +130,32 @@ bool IPbusMaster::checkStatus()
 {
   pthread_mutex_lock(&m_linkMutex);
   reopen();
-  
+
   m_isStatusCheckInProgress = true;
   m_isAvailable = false;
 
-
   try {
-    BOOST_LOG_TRIVIAL(info) << "Checking status of device at " << m_ipAddress << ":" << m_remotePort;
+    ALF_LOG_INFO("Checking status of device at %s:%u", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
 
-    m_socket.send_to(boost::asio::buffer(&m_status, sizeof(m_status)), m_remoteEndpoint);
+    m_socket.send_to(asio::buffer(&m_status, sizeof(m_status)), m_remoteEndpoint);
     size_t bytes = receive((char*)&m_statusRespone, sizeof(m_statusRespone));
 
     if (m_error) {
-      BOOST_LOG_TRIVIAL(error) << m_error.message();
+      std::string errMsg = m_error.message();
+      ALF_LOG_ERROR("%s", errMsg.c_str());
     } else if (m_receiveStatus == ReceiveStatus::Expired) {
-      BOOST_LOG_TRIVIAL(error) << "Status packet has not been received";
+      ALF_LOG_ERROR("Status packet has not been received");
     } else if (bytes != sizeof(m_status)) {
-      BOOST_LOG_TRIVIAL(error) << "Status packet is invalid - received " << bytes << " (expected " << sizeof(m_status) << ")";
+      ALF_LOG_ERROR("Status packet is invalid - received %zu (expected %zu)", bytes, sizeof(m_status));
     } else if (m_statusRespone.header != m_status.header) {
-      BOOST_LOG_TRIVIAL(error) << "Received unexpected packet";
+      ALF_LOG_ERROR("Received unexpected packet");
     } else {
-      BOOST_LOG_TRIVIAL(info) << "Device at " << m_ipAddress << ":" << m_remotePort << " is available.";
+      ALF_LOG_INFO("Device at %s:%u is available.", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
       m_isAvailable = true;
     }
 
   } catch (const std::exception& e) {
-    BOOST_LOG_TRIVIAL(error) << "Failed to check status of device at " << m_ipAddress << ":" << m_remotePort << ": " << e.what() << std::endl;
+    ALF_LOG_ERROR("Failed to check status of device at %s:%u: %s", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), e.what());
     m_isAvailable = false;
   }
 
@@ -161,30 +165,32 @@ bool IPbusMaster::checkStatus()
 
 bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
 {
-  BOOST_LOG_TRIVIAL(debug) << "Transceiving...";
+  ALF_LOG_DEBUG("Transceiving...");
   if (m_isAvailable == false) {
-    BOOST_LOG_TRIVIAL(error) << "Transceive: device at " << m_ipAddress << ":" << m_remotePort << " is not available";
+    ALF_LOG_ERROR("Transceive: device at %s:%u is not available", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
     return false;
   }
 
   pthread_mutex_lock(&m_linkMutex);
 
   if (request.getSize() <= 1) {
-    BOOST_LOG_TRIVIAL(debug) << "Transceive: empty request";
+    ALF_LOG_DEBUG("Transceive: empty request");
     RETURN_AND_RELEASE(m_linkMutex, true);
   }
 
   size_t send_bytes = 0;
 
   try {
-    send_bytes = m_socket.send_to(boost::asio::buffer((char*)request.getBuffer(), request.getSize() * wordSize), m_remoteEndpoint);
+    send_bytes = m_socket.send_to(asio::buffer((char*)request.getBuffer(), request.getSize() * wordSize), m_remoteEndpoint);
   } catch (const std::exception& e) {
-    BOOST_LOG_TRIVIAL(error) << "Transceive: sending packet to " << m_ipAddress << ":" << m_remotePort << " failed: " << e.what();
+    ALF_LOG_ERROR("Transceive: sending packet to %s:%u failed: %s", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), e.what());
     RETURN_AND_RELEASE(m_linkMutex, false);
   }
-  BOOST_LOG_TRIVIAL(debug) << "Transceive: Sent " <<  send_bytes << " bytes";
+  ALF_LOG_DEBUG("Transceive: Sent %zu bytes", send_bytes);
   if (send_bytes < request.getSize() * wordSize) {
-    BOOST_LOG_TRIVIAL(error) << "Transceive: Sending packet to " << m_ipAddress << ":" << m_remotePort << " failed: " << send_bytes << " bytes were sent instead of " << request.getSize() * wordSize;
+    ALF_LOG_ERROR("Transceive: Sending packet to %s:%u failed: %zu bytes were sent instead of %zu",
+                  m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), send_bytes,
+                  static_cast<size_t>(request.getSize()) * wordSize);
     RETURN_AND_RELEASE(m_linkMutex, false);
   }
 
@@ -200,39 +206,43 @@ bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
   }
 
   if (bytes_recevied == 0) {
-    BOOST_LOG_TRIVIAL(error) << "Transceive: Empty response from " << m_ipAddress << ":" << m_remotePort;
+    ALF_LOG_ERROR("Transceive: Empty response from %s:%u", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
     RETURN_AND_RELEASE(m_linkMutex, false);
   } else if (bytes_recevied / wordSize > request.getExpectedResponseSize() || bytes_recevied % wordSize > 0) {
-    BOOST_LOG_TRIVIAL(error) << "Transceive: Incorrect response from " << m_ipAddress << ":" << m_remotePort << ": received " << bytes_recevied << " bytes instead of " << request.getSize() * wordSize;
+    ALF_LOG_ERROR("Transceive: Incorrect response from %s:%u: received %zu bytes instead of %zu",
+                  m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), bytes_recevied,
+                  static_cast<size_t>(request.getSize()) * wordSize);
     RETURN_AND_RELEASE(m_linkMutex, false);
   } else if (response[0] != request[0]) {
-    BOOST_LOG_TRIVIAL(error) << "Transceive: Invalid incoming packet header";
+    ALF_LOG_ERROR("Transceive: Invalid incoming packet header");
     RETURN_AND_RELEASE(m_linkMutex, false);
   } else {
     response.setSize(bytes_recevied / wordSize);
 
-    BOOST_LOG_TRIVIAL(debug) << "Transceive: Processing response";
-    bool result =  processResponse(request, response);
+    ALF_LOG_DEBUG("Transceive: Processing response");
+    bool result = processResponse(request, response);
 
     if (!result) {
-      BOOST_LOG_TRIVIAL(error) << "Transceive: Failed to process response";
+      ALF_LOG_ERROR("Transceive: Failed to process response");
 
+      char hexBuf[16];
       std::string reqString = "Request:\n";
       for (int i = 0; i < request.getSize(); i++) {
-        reqString += boost::str(boost::format("%1$08x\n") % request[i]);
+        std::snprintf(hexBuf, sizeof(hexBuf), "%08x\n", static_cast<unsigned>(request[i]));
+        reqString += hexBuf;
       }
 
-      BOOST_LOG_TRIVIAL(debug) << reqString;
+      ALF_LOG_DEBUG("%s", reqString.c_str());
 
       std::string resString = "Response:\n";
       for (int i = 0; i < response.getSize(); i++) {
-        resString += boost::str(boost::format("%1$08x\n") % response[i]);
+        std::snprintf(hexBuf, sizeof(hexBuf), "%08x\n", static_cast<unsigned>(response[i]));
+        resString += hexBuf;
       }
 
-      BOOST_LOG_TRIVIAL(debug) << resString;
-    }
-    else{
-      BOOST_LOG_TRIVIAL(debug) << "Transceive: Response processed successfully";
+      ALF_LOG_DEBUG("%s", resString.c_str());
+    } else {
+      ALF_LOG_DEBUG("Transceive: Response processed successfully");
     }
 
     RETURN_AND_RELEASE(m_linkMutex, result);
@@ -252,11 +262,11 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
     if (headerResponse->protocolVersion != 2 || headerResponse->transactionID != idx ||
         headerResponse->typeID != headerRequest->typeID) {
 
-      BOOST_LOG_TRIVIAL(error) << boost::str(
-        boost::format(
-          "Unexpected header for transaction %1$d: got %2$08x, expected %3$08x") %
-        idx % *reinterpret_cast<uint32_t*>(headerResponse) % *reinterpret_cast<uint32_t*>(headerRequest));
-      
+      ALF_LOG_ERROR("Unexpected header for transaction %u: got %08x, expected %08x",
+                    static_cast<unsigned>(idx),
+                    static_cast<unsigned>(*reinterpret_cast<uint32_t*>(headerResponse)),
+                    static_cast<unsigned>(*reinterpret_cast<uint32_t*>(headerRequest)));
+
       return false;
     }
 
@@ -266,7 +276,9 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
         case enums::transactions::NonIncrementingRead:
         case enums::transactions::ConfigurationRead: {
           if (headerResponse->words != headerRequest->words) {
-            BOOST_LOG_TRIVIAL(error) << "Read transaction failed: expected " << headerRequest->words << "words, received: " << headerResponse->words;
+            ALF_LOG_ERROR("Read transaction failed: expected %u words, received: %u",
+                          static_cast<unsigned>(headerRequest->words),
+                          static_cast<unsigned>(headerResponse->words));
             return false;
           } else {
             if (request.getDataOut(idx) != nullptr) {
@@ -279,7 +291,7 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
 
         case enums::transactions::RMWbits: {
           if (headerResponse->words != 1) {
-            BOOST_LOG_TRIVIAL(error) << "RMWbits transaction no " << idx << " failed";
+            ALF_LOG_ERROR("RMWbits transaction no %u failed", static_cast<unsigned>(idx));
             return false;
           }
           if (request.getDataOut(idx) != nullptr) {
@@ -290,7 +302,7 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
         } break;
         case enums::transactions::RMWsum: {
           if (headerResponse->words != 1) {
-            BOOST_LOG_TRIVIAL(error) << "RMWsum transaction no " << idx << " failed";
+            ALF_LOG_ERROR("RMWsum transaction no %u failed", static_cast<unsigned>(idx));
             return false;
           }
           if (request.getDataOut(idx) != nullptr) {
@@ -307,14 +319,14 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
           break;
 
         default:
-          BOOST_LOG_TRIVIAL(error) << "Unknown transaction type: response cannot be processed";
+          ALF_LOG_ERROR("Unknown transaction type: response cannot be processed");
           return false;
       }
     }
 
     if (headerResponse->infoCode != 0) {
       std::string message = headerResponse->infoCodeString();
-      BOOST_LOG_TRIVIAL(error) << "Transaction response error: " << message;
+      ALF_LOG_ERROR("Transaction response error: %s", message.c_str());
       return false;
     }
   }

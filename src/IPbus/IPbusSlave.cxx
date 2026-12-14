@@ -1,15 +1,14 @@
-#include"IPbus/IPbusSlave.h"
-#include <boost/bind.hpp>
-#include <boost/log/trivial.hpp>
+#include "IPbus/IPbusSlave.h"
+#include "logging.h"
 
 namespace ipbus
 {
-    IPbusSlave::IPbusSlave(boost::asio::io_context& io, Memory& m_memory, uint16_t lport):
+    IPbusSlave::IPbusSlave(asio::io_context& io, Memory& m_memory, uint16_t lport):
         m_ioContext(io),
         m_localPort(lport),
         m_socket(io),
-        m_remoteEndpoint(boost::asio::ip::udp::v4(), 0),
-        m_localEndpoint(boost::asio::ip::udp::v4(), lport),
+        m_remoteEndpoint(asio::ip::udp::v4(), 0),
+        m_localEndpoint(asio::ip::udp::v4(), lport),
         m_memory(m_memory)
     {
         if(openSocket())
@@ -20,15 +19,15 @@ namespace ipbus
 
     bool IPbusSlave::openSocket()
     {
-        BOOST_LOG_TRIVIAL(debug) << "Attempting to open socket...";
-        m_socket.open(boost::asio::ip::udp::v4());
+        ALF_LOG_DEBUG("Attempting to open socket...");
+        m_socket.open(asio::ip::udp::v4());
 
         if (m_socket.is_open()) {
             m_socket.bind(m_localEndpoint);
-            BOOST_LOG_TRIVIAL(info) << "Socket at " << m_localPort << " successfully opened";
+            ALF_LOG_INFO("Socket at %u successfully opened", static_cast<unsigned>(m_localPort));
             return true;
         } else {
-            BOOST_LOG_TRIVIAL(error) << "Failed to open socket at ";
+            ALF_LOG_ERROR("Failed to open socket at %u", static_cast<unsigned>(m_localPort));
         }
 
         return false;
@@ -36,16 +35,16 @@ namespace ipbus
 
     void IPbusSlave::startAsyncRecv()
     {
-        BOOST_LOG_TRIVIAL(debug) << "Initalizing async receiving";
-        m_socket.async_receive_from(boost::asio::buffer((char*) m_request.getBuffer(), maxPacket*wordSize), m_remoteEndpoint,
-                                boost::bind(&IPbusSlave::handleRequest, this, boost::placeholders::_1, boost::placeholders::_2));
+        ALF_LOG_DEBUG("Initalizing async receiving");
+        m_socket.async_receive_from(
+            asio::buffer((char*) m_request.getBuffer(), maxPacket*wordSize), m_remoteEndpoint,
+            [this](const asio::error_code& ec, std::size_t length) { handleRequest(ec, length); });
     }
 
-    void IPbusSlave::handleRequest(const boost::system::error_code& ec, std::size_t length)
+    void IPbusSlave::handleRequest(const asio::error_code& /*ec*/, std::size_t length)
     {
-        
-        BOOST_LOG_TRIVIAL(debug) << "Processing " << length << " bytes...";
-        boost::asio::ip::udp::endpoint endpoint = m_remoteEndpoint;
+        ALF_LOG_DEBUG("Processing %zu bytes...", length);
+        asio::ip::udp::endpoint endpoint = m_remoteEndpoint;
 
         m_request.setSize(length/wordSize);
         m_response.reset();
@@ -117,7 +116,7 @@ namespace ipbus
 
                 default:
                 {
-                    BOOST_LOG_TRIVIAL(error) << "Invalid request";
+                    ALF_LOG_ERROR("Invalid request");
                     m_response.addTransaction((enums::transactions::TransactionType)headerRequest->typeID, nullptr, 1, ErrorRead);
                 }
                 break;
@@ -132,14 +131,14 @@ namespace ipbus
         startAsyncRecv();
     }
 
-    void IPbusSlave::sendResponse(const boost::asio::ip::udp::endpoint& endpoint)
+    void IPbusSlave::sendResponse(const asio::ip::udp::endpoint& endpoint)
     {
-        m_socket.send_to(boost::asio::buffer((char*)m_response.getBuffer(), m_response.getSize()*wordSize), endpoint);
+        m_socket.send_to(asio::buffer((char*)m_response.getBuffer(), m_response.getSize()*wordSize), endpoint);
     }
 
-    void IPbusSlave::sendStatusResponse(const boost::asio::ip::udp::endpoint& endpoint)
+    void IPbusSlave::sendStatusResponse(const asio::ip::udp::endpoint& endpoint)
     {
-        m_socket.send_to(boost::asio::buffer((char*)&m_statusResponse, 16*wordSize), endpoint);
+        m_socket.send_to(asio::buffer((char*)&m_statusResponse, 16*wordSize), endpoint);
     }
 
     InfoCode IPbusSlave::read(uint32_t address, uint8_t words, uint32_t* out)

@@ -1,5 +1,9 @@
 #include "AlfConfig.h"
 
+#include <CLI/CLI.hpp>
+
+#include <cstdlib>
+
 AlfConfig::Link::Link(const std::string& arg)
 {
   size_t colonPos = arg.find(':');
@@ -17,46 +21,30 @@ AlfConfig::Link::operator std::string()
 }
 
 AlfConfig::AlfConfig(int argc, const char** argv)
+  : logFilename(""), timeout(2000), verbose(false)
 {
   std::vector<std::string> linkArgs;
 
-  // Declare the supported options.
-  po::options_description desc("Allowed options");
-  desc.add_options()("help,h", "see available options")
-                    ("verbose,v", "enable verbose mode")
-                    ("name,n", po::value<std::string>(&name), "set server name")
-                    ("link,l", po::value<std::vector<std::string>>(&linkArgs),
-                    "set the IP address and port for consecutive links (can be used multiple times).\n"
-                    "Format: [IP address]:[Port number]")
-                    ("log_file,f", po::value<std::string>(&logFilename)->default_value(""),
-                    "specify file path for the logs. If unspecified, logs get printed to stdout")
-                    ("timeout,t", po::value<int>(&timeout)->default_value(2000),"Set timeout [ms]");
+  CLI::App app{"ALF IPbus"};
+  app.add_flag("-v,--verbose", verbose, "enable verbose mode");
+  app.add_option("-n,--name", name, "set server name")->required();
+  app.add_option("-l,--link", linkArgs,
+                 "set the IP address and port for consecutive links (can be used multiple times).\n"
+                 "Format: [IP address]:[Port number]")
+    ->required();
+  app.add_option("-f,--log_file", logFilename,
+                 "specify file path for the NanoLog binary log file (defaults to alfipbus.log)")
+    ->default_val("");
+  app.add_option("-t,--timeout", timeout, "Set timeout [ms]")->default_val(2000);
 
-  // Parse the provided arguments
-  po::variables_map vm;
-  po::store(po::parse_command_line(argc, argv, desc), vm);
-  po::notify(vm);
-
-  // Handle options
-  if (vm.count("help")) {
-    std::cout << desc << "\n";
-    exit(0);
-  }
-
-  if (!vm.count("name")) {
-    std::cerr << "Error: No name provided\n";
-    exit(1);
-  }
-
-  if (!vm.count("link")) {
-    std::cerr << "Error: No link address provided\n";
-    exit(1);
+  try {
+    app.parse(argc, argv);
+  } catch (const CLI::ParseError& e) {
+    std::exit(app.exit(e));
   }
 
   for (const auto& arg : linkArgs)
     links.push_back(arg);
-  
-  verbose = vm.count("verbose");
 
   std::cout << static_cast<std::string>(*this) << "\n";
 }

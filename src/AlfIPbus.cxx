@@ -1,16 +1,17 @@
 #include "AlfIPbus.h"
+#include "logging.h"
 
 bool AlfIPbus::s_running = false;
 
 AlfIPbus::AlfIPbus(const AlfConfig& cfg)
   : m_cfg(cfg)
 {
-  BOOST_LOG_TRIVIAL(info) << "Created ALF IPbus named " << m_cfg.name;
+  ALF_LOG_INFO("Created ALF IPbus named %s", m_cfg.name.c_str());
 }
 
 AlfIPbus::~AlfIPbus()
 {
-  BOOST_LOG_TRIVIAL(info) << "ALF IPbus " << m_cfg.name << " shutting down";
+  ALF_LOG_INFO("ALF IPbus %s shutting down", m_cfg.name.c_str());
   s_running = false;
 }
 
@@ -20,10 +21,10 @@ void AlfIPbus::initLinks()
   
   for (size_t i = 0; i < m_cfg.links.size(); i++) {
     std::string serviceName = m_cfg.name + "/SERIAL_0/ENDPOINT_0/LINK_" + std::to_string(i) + "/SWT_SEQUENCE";
-    BOOST_LOG_TRIVIAL(debug) << "Creating service " + serviceName;
+    ALF_LOG_DEBUG("Creating service %s", serviceName.c_str());
     m_swtLinks.emplace_back(serviceName, m_ioContext, m_cfg.links[i].address, m_cfg.links[i].rport, 0);
     m_swtLinks.back().setTimeout(std::chrono::milliseconds(m_cfg.timeout));
-    BOOST_LOG_TRIVIAL(info) << "Created service " + serviceName;
+    ALF_LOG_INFO("Created service %s", serviceName.c_str());
   }
 }
 
@@ -31,7 +32,7 @@ void AlfIPbus::startServer()
 {
   s_running = true;
   DimServer::start(m_cfg.name.c_str());
-  BOOST_LOG_TRIVIAL(info) << "Running server...";
+  ALF_LOG_INFO("Running server...");
   mainLoop();
 }
 
@@ -46,7 +47,7 @@ void AlfIPbus::mainLoop()
     usleep(100000);
   }
   for(auto& link: m_swtLinks){
-    BOOST_LOG_TRIVIAL(info) << "Terminating links...";
+    ALF_LOG_INFO("Terminating links...");
     link.terminate();
   }
 }

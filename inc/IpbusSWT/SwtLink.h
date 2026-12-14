@@ -2,10 +2,12 @@
 #define SWTELECTRONICS_H
 
 #include <string>
-#include <boost/asio.hpp>
+#include <asio.hpp>
 #include <map>
-#include <boost/log/trivial.hpp>
-#include<span>
+#include <thread>
+#include <span>
+
+#include "logging.h"
 
 #include "utils.h"
 #include "CruCommandBuffer.h"
@@ -21,11 +23,11 @@ namespace fit_swt
 class SwtLink : public ipbus::IPbusMaster, DimRpcParallel
 {
  public:
-  SwtLink(std::string rpc, boost::asio::io_context& ioContext, std::string address = "172.20.75.175", uint16_t rport = 50001, uint16_t lport = 0) : IPbusMaster(ioContext, address, lport, rport),
+  SwtLink(std::string rpc, asio::io_context& ioContext, std::string address = "172.20.75.175", uint16_t rport = 50001, uint16_t lport = 0) : IPbusMaster(ioContext, address, lport, rport),
                                                                                                                                                     DimRpcParallel(rpc.c_str(), "C", "C", 0)
   {
     runStatusThread();
-    BOOST_LOG_TRIVIAL(info) << "SWT-IPbus link initialized - " << address << ":" << rport;
+    ALF_LOG_INFO("SWT-IPbus link initialized - %s:%u", address.c_str(), static_cast<unsigned>(rport));
   }
 
   void processRequest(const char* swtSequence);

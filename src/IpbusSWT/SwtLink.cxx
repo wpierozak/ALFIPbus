@@ -1,7 +1,6 @@
 #include <string>
-#include <boost/exception/diagnostic_information.hpp>
-#include<algorithm>
-#include<iterator>
+#include <algorithm>
+#include <iterator>
 #include "IpbusSWT/SwtLink.h"
 #include "IpbusSWT/utils.h"
 #include "IpbusSWT/CruCommandSequence.h"
@@ -25,13 +24,13 @@ void SwtLink::runStatusThread()
 
 void SwtLink::rpcHandler()
 {
-  BOOST_LOG_TRIVIAL(debug) << "Received request";
+  ALF_LOG_DEBUG("Received request");
   resetState();
   
   if(isIPbusOK() == true){
     processRequest(getString());
   } else{
-    BOOST_LOG_TRIVIAL(error) << "Device is not available!";
+    ALF_LOG_ERROR("Device is not available!");
     sendFailure();
   }
   
@@ -43,7 +42,7 @@ void SwtLink::rpcHandler()
 void SwtLink::processRequest(const char* swtSequence)
 {
   if(getSize() <= 1){
-    BOOST_LOG_TRIVIAL(debug) << "Received empty request";
+    ALF_LOG_DEBUG("Received empty request");
     sendResponse();
     return;
   }
@@ -53,7 +52,7 @@ void SwtLink::processRequest(const char* swtSequence)
     success = parseSequence(swtSequence);
   }
   catch(std::exception& e){
-    BOOST_LOG_TRIVIAL(error) << e.what();
+    ALF_LOG_ERROR("%s", e.what());
     m_fredResponse += "\n" ;
     m_fredResponse += e.what();
   }
@@ -76,14 +75,14 @@ void SwtLink::sendResponse()
 {
   m_fredResponse.replace(0, std::char_traits<char>::length("success\n"), "success\n");
   setData(m_fredResponse.c_str());
-  BOOST_LOG_TRIVIAL(debug) << "Request successfully processed - sent response";
+  ALF_LOG_DEBUG("Request successfully processed - sent response");
 }
 
 void SwtLink::sendFailure()
 {
   m_fredResponse.replace(0, std::char_traits<char>::length("failure\n"), "failure\n");
   setData(m_fredResponse.c_str());
-  BOOST_LOG_TRIVIAL(debug) << "Request execution failed - sent response";
+  ALF_LOG_DEBUG("Request execution failed - sent response");
 }
 
 bool SwtLink::executeTransactions()
@@ -222,7 +221,7 @@ bool SwtLink::readBlock(const Swt& frame)
   constexpr uint32_t maxPacketPayload = ipbus::maxPacket - 3;
 
   if(frame.data > SwtFifo::FifoLimit){
-    BOOST_LOG_TRIVIAL(error) << "Exceeded maximum block size (1023); received request for " << frame.data << " words";
+    ALF_LOG_ERROR("Exceeded maximum block size (1023); received request for %u words", static_cast<unsigned>(frame.data));
     return false;
   }
 
