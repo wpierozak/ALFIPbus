@@ -5,11 +5,11 @@ AlfIPbus was developed as a temporary Detector Control System (DCS) solution for
 
 ## Building
 ### Dependencies
-- Linux x86_64 with C++20 compiler (e.g. GCC 11+) and CMake 3.14+
+- C++20 compiler (e.g. GCC 11+ or Clang) and CMake 3.14+
 - DIM
 - Bundled git submodules (fetched via `git submodule update --recursive --init`):
   - Standalone Asio (`asio-1-38-2`)
-  - PlatformLab/NanoLog (C++17 mode)
+  - spdlog (`v1.17.0`)
   - CLI11 (`v2.7.2`)
   - DimRpcParallel
 
@@ -20,7 +20,7 @@ cmake -S . -B build
 cmake --build build
 ```
 
-This builds `bin/AlfIPbus` and the NanoLog binary log decoder `bin/decompressor`.
+This builds `bin/AlfIPbus`.
 
 ## Steps to Configure and Enable alfipbus service
 
@@ -62,16 +62,10 @@ This builds `bin/AlfIPbus` and the NanoLog binary log decoder `bin/decompressor`
 ## Command line options
 
 - `name/n [name]`- ALFIPbus server name
-- `log_file/f [filename]` (`f`)- NanoLog binary log file path (defaults to `alfipbus.log` if not specified)
+- `log_file/f [filename]` (`f`) - optional log file path (logs are always printed to stdout; if specified, logs are also written to this file)
 - `link/l [IP address]:[remote port]` (`l`) - set the IP address and port for consecutive links (can be used multiple times)
 - `t [time in miliseconds]` - IPbus request timeout (in miliseconds) 
 - `v` - verbose
-
-### Viewing Logs
-AlfIPbus uses PlatformLab/NanoLog, which writes compressed binary log files. Decode them with the accompanying `decompressor` utility:
-```
-decompressor decompress <log_file>
-```
 
 ## SWT Frame
 

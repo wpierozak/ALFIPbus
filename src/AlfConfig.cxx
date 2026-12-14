@@ -33,7 +33,7 @@ AlfConfig::AlfConfig(int argc, const char** argv)
                  "Format: [IP address]:[Port number]")
     ->required();
   app.add_option("-f,--log_file", logFilename,
-                 "specify file path for the NanoLog binary log file (defaults to alfipbus.log)")
+                 "specify optional file path to write logs to (in addition to stdout)")
     ->default_val("");
   app.add_option("-t,--timeout", timeout, "Set timeout [ms]")->default_val(2000);
 

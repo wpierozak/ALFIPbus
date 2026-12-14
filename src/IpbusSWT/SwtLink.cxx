@@ -52,7 +52,7 @@ void SwtLink::processRequest(const char* swtSequence)
     success = parseSequence(swtSequence);
   }
   catch(std::exception& e){
-    ALF_LOG_ERROR("%s", e.what());
+    ALF_LOG_ERROR("{}", e.what());
     m_fredResponse += "\n" ;
     m_fredResponse += e.what();
   }
@@ -221,7 +221,7 @@ bool SwtLink::readBlock(const Swt& frame)
   constexpr uint32_t maxPacketPayload = ipbus::maxPacket - 3;
 
   if(frame.data > SwtFifo::FifoLimit){
-    ALF_LOG_ERROR("Exceeded maximum block size (1023); received request for %u words", static_cast<unsigned>(frame.data));
+    ALF_LOG_ERROR("Exceeded maximum block size (1023); received request for {} words", frame.data);
     return false;
   }
 

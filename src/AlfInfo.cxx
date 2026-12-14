@@ -6,7 +6,7 @@ void AlfInfo::rpcHandler()
 {
     std::ifstream file(MetadataFile.data());
     if(file.is_open() == false){
-        ALF_LOG_ERROR("Metadata file is missing! Expected: %s", MetadataFile.data());
+        ALF_LOG_ERROR("Metadata file is missing! Expected: {}", MetadataFile);
     }
     std::string response;
     std::string content(std::istreambuf_iterator<char>(file), (std::istreambuf_iterator<char>()));
@@ -18,7 +18,7 @@ bool AlfInfo::isMetadataFileAvailable()
 {
     std::ifstream file(MetadataFile.data());
     if(file.is_open() == false){
-        ALF_LOG_ERROR("Metadata file is missing! Expected: %s", MetadataFile.data());
+        ALF_LOG_ERROR("Metadata file is missing! Expected: {}", MetadataFile);
         return false;
     }
     return true;

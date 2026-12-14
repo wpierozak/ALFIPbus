@@ -30,10 +30,10 @@ bool IPbusMaster::openSocket()
   m_socket.open(asio::ip::udp::v4());
 
   if (m_socket.is_open()) {
-    ALF_LOG_INFO("Socket at %s:%u successfully opened", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
+    ALF_LOG_INFO("Socket at {}:{} successfully opened", m_ipAddress, m_remotePort);
     return true;
   } else {
-    ALF_LOG_ERROR("Failed to open socket at %s:%u", m_ipAddress.c_str(), static_cast<unsigned>(m_localPort));
+    ALF_LOG_ERROR("Failed to open socket at {}:{}", m_ipAddress, m_localPort);
     return false;
   }
 }
@@ -74,16 +74,16 @@ size_t IPbusMaster::receive(char* destBuffer, size_t maxSize)
       counter++;
     }
 
-    ALF_LOG_DEBUG("IO context called %d times", counter);
+    ALF_LOG_DEBUG("IO context called {} times", counter);
     m_ioContext.restart();
 
     return m_receivedSize;
 
   } catch (const asio::system_error& e) {
-    ALF_LOG_ERROR("Receive error: %s", e.what());
+    ALF_LOG_ERROR("Receive error: {}", e.what());
     return 0;
   } catch (const std::exception& e) {
-    ALF_LOG_ERROR("Error during receive operation: %s", e.what());
+    ALF_LOG_ERROR("Error during receive operation: {}", e.what());
     return 0;
   } catch (...) {
     ALF_LOG_ERROR("An unknown error occurred during receive operation.");
@@ -97,7 +97,7 @@ void IPbusMaster::handleReceive(const asio::error_code& ec, std::size_t length)
   pthread_mutex_lock(&m_receiveStatusMutex);
   if (m_receiveStatus == ReceiveStatus::Wait)
   {
-    ALF_LOG_DEBUG("Message received: %zu bytes", length);
+    ALF_LOG_DEBUG("Message received: {} bytes", length);
 
     m_error = ec;
     m_receivedSize = length;
@@ -135,27 +135,27 @@ bool IPbusMaster::checkStatus()
   m_isAvailable = false;
 
   try {
-    ALF_LOG_INFO("Checking status of device at %s:%u", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
+    ALF_LOG_INFO("Checking status of device at {}:{}", m_ipAddress, m_remotePort);
 
     m_socket.send_to(asio::buffer(&m_status, sizeof(m_status)), m_remoteEndpoint);
     size_t bytes = receive((char*)&m_statusRespone, sizeof(m_statusRespone));
 
     if (m_error) {
       std::string errMsg = m_error.message();
-      ALF_LOG_ERROR("%s", errMsg.c_str());
+      ALF_LOG_ERROR("{}", errMsg);
     } else if (m_receiveStatus == ReceiveStatus::Expired) {
       ALF_LOG_ERROR("Status packet has not been received");
     } else if (bytes != sizeof(m_status)) {
-      ALF_LOG_ERROR("Status packet is invalid - received %zu (expected %zu)", bytes, sizeof(m_status));
+      ALF_LOG_ERROR("Status packet is invalid - received {} (expected {})", bytes, sizeof(m_status));
     } else if (m_statusRespone.header != m_status.header) {
       ALF_LOG_ERROR("Received unexpected packet");
     } else {
-      ALF_LOG_INFO("Device at %s:%u is available.", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
+      ALF_LOG_INFO("Device at {}:{} is available.", m_ipAddress, m_remotePort);
       m_isAvailable = true;
     }
 
   } catch (const std::exception& e) {
-    ALF_LOG_ERROR("Failed to check status of device at %s:%u: %s", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), e.what());
+    ALF_LOG_ERROR("Failed to check status of device at {}:{}: {}", m_ipAddress, m_remotePort, e.what());
     m_isAvailable = false;
   }
 
@@ -167,7 +167,7 @@ bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
 {
   ALF_LOG_DEBUG("Transceiving...");
   if (m_isAvailable == false) {
-    ALF_LOG_ERROR("Transceive: device at %s:%u is not available", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
+    ALF_LOG_ERROR("Transceive: device at {}:{} is not available", m_ipAddress, m_remotePort);
     return false;
   }
 
@@ -183,13 +183,13 @@ bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
   try {
     send_bytes = m_socket.send_to(asio::buffer((char*)request.getBuffer(), request.getSize() * wordSize), m_remoteEndpoint);
   } catch (const std::exception& e) {
-    ALF_LOG_ERROR("Transceive: sending packet to %s:%u failed: %s", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), e.what());
+    ALF_LOG_ERROR("Transceive: sending packet to {}:{} failed: {}", m_ipAddress, m_remotePort, e.what());
     RETURN_AND_RELEASE(m_linkMutex, false);
   }
-  ALF_LOG_DEBUG("Transceive: Sent %zu bytes", send_bytes);
+  ALF_LOG_DEBUG("Transceive: Sent {} bytes", send_bytes);
   if (send_bytes < request.getSize() * wordSize) {
-    ALF_LOG_ERROR("Transceive: Sending packet to %s:%u failed: %zu bytes were sent instead of %zu",
-                  m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), send_bytes,
+    ALF_LOG_ERROR("Transceive: Sending packet to {}:{} failed: {} bytes were sent instead of {}",
+                  m_ipAddress, m_remotePort, send_bytes,
                   static_cast<size_t>(request.getSize()) * wordSize);
     RETURN_AND_RELEASE(m_linkMutex, false);
   }
@@ -206,11 +206,11 @@ bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
   }
 
   if (bytes_recevied == 0) {
-    ALF_LOG_ERROR("Transceive: Empty response from %s:%u", m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort));
+    ALF_LOG_ERROR("Transceive: Empty response from {}:{}", m_ipAddress, m_remotePort);
     RETURN_AND_RELEASE(m_linkMutex, false);
   } else if (bytes_recevied / wordSize > request.getExpectedResponseSize() || bytes_recevied % wordSize > 0) {
-    ALF_LOG_ERROR("Transceive: Incorrect response from %s:%u: received %zu bytes instead of %zu",
-                  m_ipAddress.c_str(), static_cast<unsigned>(m_remotePort), bytes_recevied,
+    ALF_LOG_ERROR("Transceive: Incorrect response from {}:{}: received {} bytes instead of {}",
+                  m_ipAddress, m_remotePort, bytes_recevied,
                   static_cast<size_t>(request.getSize()) * wordSize);
     RETURN_AND_RELEASE(m_linkMutex, false);
   } else if (response[0] != request[0]) {
@@ -232,7 +232,7 @@ bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
         reqString += hexBuf;
       }
 
-      ALF_LOG_DEBUG("%s", reqString.c_str());
+      ALF_LOG_DEBUG("{}", reqString);
 
       std::string resString = "Response:\n";
       for (int i = 0; i < response.getSize(); i++) {
@@ -240,7 +240,7 @@ bool IPbusMaster::transceive(IPbusRequest& request, IPbusResponse& response)
         resString += hexBuf;
       }
 
-      ALF_LOG_DEBUG("%s", resString.c_str());
+      ALF_LOG_DEBUG("{}", resString);
     } else {
       ALF_LOG_DEBUG("Transceive: Response processed successfully");
     }
@@ -262,10 +262,10 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
     if (headerResponse->protocolVersion != 2 || headerResponse->transactionID != idx ||
         headerResponse->typeID != headerRequest->typeID) {
 
-      ALF_LOG_ERROR("Unexpected header for transaction %u: got %08x, expected %08x",
-                    static_cast<unsigned>(idx),
-                    static_cast<unsigned>(*reinterpret_cast<uint32_t*>(headerResponse)),
-                    static_cast<unsigned>(*reinterpret_cast<uint32_t*>(headerRequest)));
+      ALF_LOG_ERROR("Unexpected header for transaction {}: got {:08x}, expected {:08x}",
+                    idx,
+                    *reinterpret_cast<uint32_t*>(headerResponse),
+                    *reinterpret_cast<uint32_t*>(headerRequest));
 
       return false;
     }
@@ -276,7 +276,7 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
         case enums::transactions::NonIncrementingRead:
         case enums::transactions::ConfigurationRead: {
           if (headerResponse->words != headerRequest->words) {
-            ALF_LOG_ERROR("Read transaction failed: expected %u words, received: %u",
+            ALF_LOG_ERROR("Read transaction failed: expected {} words, received: {}",
                           static_cast<unsigned>(headerRequest->words),
                           static_cast<unsigned>(headerResponse->words));
             return false;
@@ -291,7 +291,7 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
 
         case enums::transactions::RMWbits: {
           if (headerResponse->words != 1) {
-            ALF_LOG_ERROR("RMWbits transaction no %u failed", static_cast<unsigned>(idx));
+            ALF_LOG_ERROR("RMWbits transaction no {} failed", idx);
             return false;
           }
           if (request.getDataOut(idx) != nullptr) {
@@ -302,7 +302,7 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
         } break;
         case enums::transactions::RMWsum: {
           if (headerResponse->words != 1) {
-            ALF_LOG_ERROR("RMWsum transaction no %u failed", static_cast<unsigned>(idx));
+            ALF_LOG_ERROR("RMWsum transaction no {} failed", idx);
             return false;
           }
           if (request.getDataOut(idx) != nullptr) {
@@ -326,7 +326,7 @@ bool IPbusMaster::processResponse(IPbusRequest& request, IPbusResponse& response
 
     if (headerResponse->infoCode != 0) {
       std::string message = headerResponse->infoCodeString();
-      ALF_LOG_ERROR("Transaction response error: %s", message.c_str());
+      ALF_LOG_ERROR("Transaction response error: {}", message);
       return false;
     }
   }

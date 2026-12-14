@@ -67,7 +67,7 @@ namespace ipbus
             break;
 
             default:
-                ALF_LOG_WARN("Unknown transaction type %d: no transaction was added", static_cast<int>(type));
+                ALF_LOG_WARN("Unknown transaction type {}: no transaction was added", static_cast<int>(type));
                 return false;
             break;
         }

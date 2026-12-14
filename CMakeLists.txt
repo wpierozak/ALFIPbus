@@ -22,8 +22,12 @@ target_include_directories(asio SYSTEM INTERFACE
 target_compile_definitions(asio INTERFACE ASIO_STANDALONE)
 target_link_libraries(asio INTERFACE Threads::Threads)
 
-# PlatformLab/NanoLog (C++17 library + decompressor)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/NanoLog.cmake)
+# spdlog (compiled static library)
+set(SPDLOG_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(SPDLOG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(SPDLOG_INSTALL OFF CACHE BOOL "" FORCE)
+set(SPDLOG_SYSTEM_INCLUDES ON CACHE BOOL "" FORCE)
+add_subdirectory(third_party/spdlog)
 
 # CLI11 (header-only CLI parser)
 set(CLI11_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -40,7 +44,7 @@ target_link_libraries(AlfIPbus PRIVATE
     DimRpcParallel
     dim
     asio
-    NanoLog
+    spdlog::spdlog
     CLI11::CLI11
     Threads::Threads
 )
@@ -65,4 +69,4 @@ add_test(NAME in-container-test COMMAND ./test/in-container-test/in-container-te
 set_tests_properties(in-container-test PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(in-container-test PROPERTIES ENVIRONMENT "PATH=/usr/local/bin:${PATH};LD_LIBRARY_PATH=/usr/local/lib")
 
-install(TARGETS AlfIPbus decompressor DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS AlfIPbus DESTINATION ${CMAKE_INSTALL_BINDIR})

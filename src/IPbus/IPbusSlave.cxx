@@ -24,10 +24,10 @@ namespace ipbus
 
         if (m_socket.is_open()) {
             m_socket.bind(m_localEndpoint);
-            ALF_LOG_INFO("Socket at %u successfully opened", static_cast<unsigned>(m_localPort));
+            ALF_LOG_INFO("Socket at {} successfully opened", m_localPort);
             return true;
         } else {
-            ALF_LOG_ERROR("Failed to open socket at %u", static_cast<unsigned>(m_localPort));
+            ALF_LOG_ERROR("Failed to open socket at {}", m_localPort);
         }
 
         return false;
@@ -43,7 +43,7 @@ namespace ipbus
 
     void IPbusSlave::handleRequest(const asio::error_code& /*ec*/, std::size_t length)
     {
-        ALF_LOG_DEBUG("Processing %zu bytes...", length);
+        ALF_LOG_DEBUG("Processing {} bytes...", length);
         asio::ip::udp::endpoint endpoint = m_remoteEndpoint;
 
         m_request.setSize(length/wordSize);

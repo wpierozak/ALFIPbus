@@ -27,7 +27,7 @@ class SwtLink : public ipbus::IPbusMaster, DimRpcParallel
                                                                                                                                                     DimRpcParallel(rpc.c_str(), "C", "C", 0)
   {
     runStatusThread();
-    ALF_LOG_INFO("SWT-IPbus link initialized - %s:%u", address.c_str(), static_cast<unsigned>(rport));
+    ALF_LOG_INFO("SWT-IPbus link initialized - {}:{}", address, rport);
   }
 
   void processRequest(const char* swtSequence);

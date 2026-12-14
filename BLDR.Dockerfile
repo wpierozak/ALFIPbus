@@ -9,4 +9,4 @@ RUN mkdir build
 RUN git submodule update --init --recursive
 RUN cmake -S . -B build/
 RUN cmake --build build
-RUN cp bin/AlfIPbus bin/decompressor /usr/local/bin
+RUN cp bin/AlfIPbus /usr/local/bin
