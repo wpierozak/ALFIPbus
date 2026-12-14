@@ -1,12 +1,12 @@
-FROM wpierozak/alf-ipbus-env
+FROM alf-ipbus-env
 
-WORKDIR /
+WORKDIR /ALFIPbus
+COPY . .
 
-RUN git clone https://github.com/VictorPierozak/ALFIPbus.git
+RUN git config --global --add safe.directory /ALFIPbus \
+    && git submodule update --init --recursive
 
-WORKDIR ALFIPbus
-RUN mkdir build
-RUN git submodule update --init --recursive
-RUN cmake -S . -B build/
-RUN cmake --build build
-RUN cp bin/AlfIPbus /usr/local/bin
+RUN cmake -S /ALFIPbus -B /build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /build -j"$(nproc)" \
+    && cmake --install /build
+
