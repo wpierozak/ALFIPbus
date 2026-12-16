@@ -23,8 +23,10 @@ FROM env AS builder
 WORKDIR /ALFIPbus
 COPY . .
 
-RUN git config --global --add safe.directory /ALFIPbus \
-    && git submodule update --init --recursive
+RUN if [ -d .git ]; then \
+        git config --global --add safe.directory /ALFIPbus \
+        && git submodule update --init --recursive; \
+    fi
 
 RUN cmake -S /ALFIPbus -B /build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build /build -j"$(nproc)" \
