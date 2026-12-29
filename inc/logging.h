@@ -1,88 +1,46 @@
-#include <boost/log/core.hpp>
-#include <boost/log/trivial.hpp>
-#include <boost/log/expressions.hpp>
-#include <boost/log/utility/setup/common_attributes.hpp>
-#include <boost/log/utility/setup/file.hpp>
-#include <boost/log/utility/setup/console.hpp>
-#include <boost/log/support/date_time.hpp>
-#include <boost/date_time/posix_time/posix_time.hpp>
+#pragma once
 
-#include <iostream>
-#include <iomanip>
-#include <sstream>
+#include <spdlog/sinks/basic_file_sink.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#define ALF_LOG_DEBUG(...) spdlog::debug(__VA_ARGS__)
+#define ALF_LOG_INFO(...)  spdlog::info(__VA_ARGS__)
+#define ALF_LOG_WARN(...)  spdlog::warn(__VA_ARGS__)
+#define ALF_LOG_ERROR(...) spdlog::error(__VA_ARGS__)
 
 namespace logging
 {
-namespace bl = boost::log;
-namespace ble = boost::log::expressions;
 
-void coloring_formatter(const boost::log::record_view& record, boost::log::formatting_ostream& stream) {
-  auto severity = record[boost::log::trivial::severity];
-  assert(severity);
-
-  stream << "[" << bl::extract<boost::posix_time::ptime>("TimeStamp", record) << "] [";
-
-  switch (severity.get()) {
-    case bl::trivial::severity_level::trace:
-      stream << "\e[35m";
-      break;
-    case bl::trivial::severity_level::debug:
-      stream << "\e[34m";
-      break;
-    case bl::trivial::severity_level::info:
-      stream << "\e[32m";
-      break;
-    case bl::trivial::severity_level::warning:
-      stream << "\e[93m";
-      break;
-    case bl::trivial::severity_level::error:
-      stream << "\e[91m";
-      break;
-    case bl::trivial::severity_level::fatal:
-      stream << "\e[41m";
-      break;
-  }
-
-  stream << severity;
-
-  if (severity) {
-    stream << "\033[0m";
-  }
-
-  stream << "] " << record[boost::log::expressions::message];
-}
-
-void non_coloring_formatter(const boost::log::record_view& record, boost::log::formatting_ostream& stream) {
-  auto severity = record[boost::log::trivial::severity];
-  assert(severity);
-
-  stream << "[" << bl::extract<boost::posix_time::ptime>("TimeStamp", record) << "] [";
-
-  stream << severity;
-
-  stream << "] " << record[boost::log::expressions::message];
-}
-
-void init(std::string filename = "", bool verbose = false)
+inline void init(const std::string& filename = "", bool verbose = false)
 {
-  bl::add_common_attributes();
+  std::vector<spdlog::sink_ptr> sinks;
+  sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
 
-  auto consoleLog = bl::add_console_log(std::cout);
-  consoleLog->set_formatter(&coloring_formatter);
-  consoleLog->locked_backend()->auto_flush(true);
-
-  if (filename != "") {
-    auto fileLog = bl::add_file_log(bl::keywords::file_name = filename, bl::keywords::auto_flush = true, bl::keywords::open_mode = std::ios_base::app);
-    fileLog->set_formatter(&non_coloring_formatter);
-    if(!verbose){
-      fileLog->set_filter(bl::trivial::severity >= bl::trivial::info);
-    }
+  if (!filename.empty()) {
+    sinks.push_back(std::make_shared<spdlog::sinks::basic_file_sink_mt>(filename));
   }
 
-  if(!verbose){
-    consoleLog->set_filter(bl::trivial::severity >= bl::trivial::info);
-  }
+  auto logger = std::make_shared<spdlog::logger>("alfipbus", sinks.begin(), sinks.end());
+  logger->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [t:%t] %v");
+  logger->set_level(verbose ? spdlog::level::debug : spdlog::level::info);
+  logger->flush_on(spdlog::level::warn);
 
-  BOOST_LOG_TRIVIAL(debug) << "Debug log mode enabled";
+  spdlog::set_default_logger(logger);
+
+  ALF_LOG_DEBUG("Debug log mode enabled");
 }
+
+inline void sync()
+{
+  if (auto logger = spdlog::default_logger()) {
+    logger->flush();
+  }
+  spdlog::shutdown();
+}
+
 } // namespace logging

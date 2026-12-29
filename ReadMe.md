@@ -5,16 +5,22 @@ AlfIPbus was developed as a temporary Detector Control System (DCS) solution for
 
 ## Building
 ### Dependencies
-- BOOST 1.83.0
+- C++20 compiler (e.g. GCC 11+ or Clang) and CMake 3.14+
 - DIM
+- Bundled git submodules (fetched via `git submodule update --recursive --init`):
+  - Standalone Asio (`asio-1-38-2`)
+  - spdlog (`v1.17.0`)
+  - CLI11 (`v2.7.2`)
+  - DimRpcParallel
 
 ### Instruction
 ```
-git submodule update --recursive --init \
-mkdir build                             \
-cmake3 -S . -B build                    \
-cmake3 --build build                    \
+git submodule update --recursive --init
+cmake -S . -B build
+cmake --build build
 ```
+
+This builds `bin/AlfIPbus`.
 
 ## Steps to Configure and Enable alfipbus service
 
@@ -56,7 +62,7 @@ cmake3 --build build                    \
 ## Command line options
 
 - `name/n [name]`- ALFIPbus server name
-- `log_file/f [filename]` (`f`)- Log file name (if not specified, logs will be sent to std::cout)
+- `log_file/f [filename]` (`f`) - optional log file path (logs are always printed to stdout; if specified, logs are also written to this file)
 - `link/l [IP address]:[remote port]` (`l`) - set the IP address and port for consecutive links (can be used multiple times)
 - `t [time in miliseconds]` - IPbus request timeout (in miliseconds) 
 - `v` - verbose

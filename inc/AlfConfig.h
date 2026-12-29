@@ -6,11 +6,6 @@
 #include <stdexcept>
 #include <iostream>
 
-#include <boost/program_options.hpp>
-namespace po = boost::program_options;
-
-#include <boost/log/trivial.hpp>
-
 struct AlfConfig {
   struct Link {
     std::string address;

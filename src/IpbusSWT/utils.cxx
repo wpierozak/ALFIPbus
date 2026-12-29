@@ -1,5 +1,5 @@
 #include "IpbusSWT/utils.h"
-#include <boost/throw_exception.hpp>
+#include <stdexcept>
 
 namespace fit_swt
 {
@@ -62,7 +62,7 @@ char hexToChar(uint8_t hex)
     case 15:
       return 'F';
     default:
-      BOOST_THROW_EXCEPTION(std::runtime_error("hexToChar: Value should be within range (0-15)"));
+      throw std::runtime_error("hexToChar: Value should be within range (0-15)");
   }
 }
 
@@ -108,7 +108,7 @@ uint8_t charToHex(char ch)
     case 'f':
       return 15;
     default:
-      BOOST_THROW_EXCEPTION(std::runtime_error("Invalid hexadecimal character - " + ch));
+      throw std::runtime_error(std::string("Invalid hexadecimal character - ") + ch);
   }
 }
 

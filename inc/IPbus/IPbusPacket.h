@@ -1,5 +1,5 @@
 
-#include <boost/log/trivial.hpp>
+#include "logging.h"
 #include"IPbusHeaders.h"
 #include"Memory.h"
 

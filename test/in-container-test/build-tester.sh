@@ -5,12 +5,12 @@ print_failure() {
     exit 1
 }
 
-docker build --no-cache -f BLDR.Dockerfile -t alf-ipbus-bldr .
+docker build -t alf-ipbus-bldr .
 if [ $? -ne 0 ]; then
     print_failure "alfipbus build"
 fi
 
-docker build --no-cache -f  $(pwd)/test/in-container-test/alf-run.Dockerfile -t alfipbus .
+docker build -f $(pwd)/test/in-container-test/alf-run.Dockerfile -t alfipbus .
 if [ $? -ne 0 ]; then
     print_failure "alfipbus build"
 fi
